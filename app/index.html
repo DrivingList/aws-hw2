@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>S3 Drive</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #f4f6f8; color: #1f2933; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px; background: #232f3e; color: #fff; }
+    header h1 { margin: 0; font-size: 20px; }
+    #auth-area { display: flex; gap: 12px; align-items: center; }
+    main { max-width: 900px; margin: 24px auto; padding: 0 16px; }
+    .card { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+    button { padding: 7px 14px; border: 1px solid #c5ccd3; border-radius: 6px; background: #fff; cursor: pointer; font-size: 14px; }
+    button:hover:not(:disabled) { background: #eef2f5; }
+    button:disabled { opacity: .45; cursor: default; }
+    button.primary { background: #ff9900; border-color: #ff9900; color: #111; font-weight: 600; }
+    input[type=text] { padding: 7px 10px; border: 1px solid #c5ccd3; border-radius: 6px; font-size: 14px; }
+    code#current-path { background: #eef2f5; padding: 3px 8px; border-radius: 4px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid #e4e7eb; }
+    th { font-size: 13px; color: #616e7c; font-weight: 600; }
+    td.size { color: #616e7c; width: 110px; }
+    td.actions { width: 110px; text-align: right; }
+    .link { background: none; border: none; padding: 0; color: #0b63ce; cursor: pointer; font-size: 15px; }
+    .link:hover { text-decoration: underline; background: none; }
+    #status { margin-bottom: 14px; padding: 10px 12px; border-radius: 6px; }
+    #status:empty { display: none; }
+    #status.ok { background: #e3f9e5; color: #0e5814; }
+    #status.err { background: #ffe3e3; color: #8a041a; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>S3 Drive</h1>
+    <div id="auth-area">
+      <span id="user-email"></span>
+      <button id="login-btn" class="primary">Login</button>
+      <button id="logout-btn" hidden>Logout</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="status"></div>
+
+    <section id="logged-out" class="card">
+      <p>Please log in (or sign up) to manage your files.</p>
+    </section>
+
+    <section id="drive" class="card" hidden>
+      <div class="toolbar">
+        <button id="up-btn" title="Go to parent folder">&#8593; Up</button>
+        <span>Path: <code id="current-path">/</code></span>
+        <button id="refresh-btn">Refresh</button>
+      </div>
+      <div class="toolbar">
+        <input type="file" id="file-input" multiple>
+        <button id="upload-btn" class="primary">Upload</button>
+      </div>
+      <div class="toolbar">
+        <input type="text" id="folder-name" placeholder="New folder name">
+        <button id="mkdir-btn">Create folder</button>
+      </div>
+      <table>
+        <thead><tr><th>Name</th><th>Size</th><th></th></tr></thead>
+        <tbody id="file-list"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
