@@ -173,6 +173,32 @@
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
   }
 
+  async function deleteObject(key) {
+    const res = await fetch(objectUrl(key), { method: "DELETE" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  }
+
+  // All keys under a prefix, including everything in nested sub-folders (no delimiter).
+  async function listAllKeys(prefix) {
+    const keys = [];
+    let continuationToken = null;
+    do {
+      const params = new URLSearchParams({ "list-type": "2", prefix });
+      if (continuationToken) params.set("continuation-token", continuationToken);
+      const res = await fetch(`${S3_BASE}/?${params}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`Listing failed (HTTP ${res.status}).`);
+      const xml = new DOMParser().parseFromString(await res.text(), "application/xml");
+      for (const c of xml.getElementsByTagName("Contents")) {
+        keys.push(c.getElementsByTagName("Key")[0].textContent);
+      }
+      const truncated = xml.getElementsByTagName("IsTruncated")[0]?.textContent === "true";
+      continuationToken = truncated
+        ? xml.getElementsByTagName("NextContinuationToken")[0].textContent
+        : null;
+    } while (continuationToken);
+    return keys;
+  }
+
   async function downloadObject(key) {
     const res = await fetch(objectUrl(key), { cache: "no-store" });
     if (!res.ok) throw new Error(`Download failed (HTTP ${res.status}).`);
@@ -251,7 +277,8 @@
           currentPrefix = folderPrefix;
           refresh();
         };
-        tbody.appendChild(makeRow(btn, "-", null));
+        const del = makeDeleteButton(() => deleteFolder(folderPrefix, name));
+        tbody.appendChild(makeRow(btn, "-", del));
       }
 
       for (const file of files) {
@@ -267,12 +294,62 @@
             showStatus(e.message, true);
           }
         };
-        tbody.appendChild(makeRow(span, formatSize(file.size), dl));
+        const del = makeDeleteButton(() => deleteFile(file.key, name));
+        const actions = document.createElement("span");
+        actions.className = "action-group";
+        actions.append(dl, del);
+        tbody.appendChild(makeRow(span, formatSize(file.size), actions));
       }
     } catch (e) {
       tbody.innerHTML = "";
       showStatus(e.message, true);
     }
+  }
+
+  function makeDeleteButton(onClick) {
+    const btn = document.createElement("button");
+    btn.className = "danger";
+    btn.textContent = "Delete";
+    btn.onclick = onClick;
+    return btn;
+  }
+
+  async function deleteFile(key, name) {
+    if (!confirm(`Delete "${name}"?`)) return;
+    try {
+      await deleteObject(key);
+      showStatus(`Deleted "${name}".`);
+    } catch (e) {
+      showStatus(`Could not delete "${name}": ${e.message}`, true);
+    }
+    refresh();
+  }
+
+  // S3 has no real folders, so deleting a folder = deleting every object under its prefix.
+  async function deleteFolder(folderPrefix, name) {
+    if (!confirm(`Delete folder "${name}" and everything inside it?`)) return;
+    try {
+      const keys = await listAllKeys(folderPrefix);
+      // A folder that exists only as a prefix may have no marker object of its own.
+      if (!keys.includes(folderPrefix)) keys.push(folderPrefix);
+      showStatus(`Deleting ${keys.length} object(s)...`);
+      let failed = 0;
+      for (const key of keys) {
+        try {
+          await deleteObject(key);
+        } catch {
+          failed++;
+        }
+      }
+      if (failed) {
+        showStatus(`Folder "${name}": ${failed} of ${keys.length} object(s) could not be deleted.`, true);
+      } else {
+        showStatus(`Deleted folder "${name}".`);
+      }
+    } catch (e) {
+      showStatus(`Could not delete folder "${name}": ${e.message}`, true);
+    }
+    refresh();
   }
 
   function goUp() {
